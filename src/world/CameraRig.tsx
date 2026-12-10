@@ -29,6 +29,8 @@ interface Cam {
   /** Gliding back to me at 100% ("기본 화면"). */
   homing: boolean;
   dragging: boolean;
+  /** Let go mid-swipe: the view glides on at this speed (world units/s), slowing down. */
+  fling: THREE.Vector3;
   /** Eased `raised`: how far (0 … 1) the view has slid to show me above a game card. */
   lift: number;
 }
@@ -44,7 +46,7 @@ interface Cam {
 export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Agent; raised?: boolean; onDpr: (dpr: number) => void }) {
   const { camera, gl } = useThree();
   const dpr = useRef(0);
-  const c = useRef<Cam>({ zoom: 1, zoomTo: 1, min: 0.5, focus: null, pan: new THREE.Vector3(), anchor: null, homing: false, dragging: false, lift: 0 }).current;
+  const c = useRef<Cam>({ zoom: 1, zoomTo: 1, min: 0.5, focus: null, pan: new THREE.Vector3(), anchor: null, homing: false, dragging: false, fling: new THREE.Vector3(), lift: 0 }).current;
   const reported = useRef('');
   const fitted = useRef('');
   // a new space: start on me, not wherever the view was dragged to in the last one
@@ -86,7 +88,12 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     c.focus.lerp(goal, 1 - Math.exp(-dt * 4));
     // walking off (or "기본 화면") brings the view back to me
     const moving = me.route.length > 0 || me.anim === 'walk';
+    if (!c.dragging && c.fling.lengthSq() > 0.01) {
+      c.pan.addScaledVector(c.fling, dt);
+      c.fling.multiplyScalar(Math.exp(-dt * 5));
+    }
     if (c.homing || (moving && !c.dragging)) {
+      c.fling.set(0, 0, 0);
       c.pan.lerp(new THREE.Vector3(), 1 - Math.exp(-dt * (c.homing ? 6 : 2.5)));
       if (c.homing && c.pan.lengthSq() < 1e-4 && Math.abs(c.zoom - 1) < 1e-3) c.homing = false;
     }
@@ -148,9 +155,13 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     // pointers: one drags the ground along, two pinch (and drag) — and either way it isn't a tap
     const pts = new Map<number, { x: number; y: number }>();
     let start = { x: 0, y: 0 };
+    let movedAt = 0;
     const down = (e: PointerEvent) => {
+      const gliding = c.fling.lengthSq() > 0.01;
+      c.fling.set(0, 0, 0); // a touch catches a gliding view (and is only that, not a tap to walk)
+      movedAt = performance.now();
       if (!pts.size) {
-        gesture.dragged = false;
+        gesture.dragged = gliding;
         start = { x: e.clientX, y: e.clientY };
       } else gesture.dragged = true;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -168,7 +179,14 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
         c.anchor = null;
         el.style.cursor = 'grabbing';
         const a = groundAt(camera, ndc(prev.x, prev.y)), b = groundAt(camera, ndc(cur.x, cur.y));
-        if (a && b) c.pan.add(a.sub(b).setY(0));
+        if (a && b) {
+          const d = a.sub(b).setY(0);
+          c.pan.add(d);
+          // how fast the ground is being pulled along (smoothed), for when the finger lets go
+          const now = performance.now();
+          c.fling.lerp(d.divideScalar(Math.max(now - movedAt, 8) / 1000), 0.5);
+          movedAt = now;
+        }
       } else if (pts.size === 2) {
         const other = [...pts].find(([id]) => id !== e.pointerId)![1];
         const before = Math.hypot(prev.x - other.x, prev.y - other.y);
@@ -179,6 +197,7 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
         c.anchor = world && { ndc: ndc((cur.x + other.x) / 2, (cur.y + other.y) / 2), world };
         c.dragging = true;
         c.homing = false;
+        c.fling.set(0, 0, 0); // a pinch doesn't fling
       }
       pts.set(e.pointerId, cur);
     };
@@ -188,6 +207,7 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
       if (!pts.size) {
         c.dragging = false;
         el.style.cursor = '';
+        if (performance.now() - movedAt > 80) c.fling.set(0, 0, 0); // held still before letting go: stay put
       }
     };
     const wheel = (e: WheelEvent) => {

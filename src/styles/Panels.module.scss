@@ -13,6 +13,12 @@
   gap: var(--sp-3);
   padding: var(--sp-4);
   background: #fbf4ea;
+  // opening: rises into place (on phones, the bottom sheet comes up the same way)
+  animation: rise 0.18s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 
   @media (max-width: 720px) {
     width: auto;
@@ -425,5 +431,12 @@
       border-color: var(--c-primary-deep);
       background: #fff0f4;
     }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
   }
 }

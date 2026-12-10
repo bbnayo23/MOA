@@ -310,6 +310,11 @@ $phone: 720px;
   padding: var(--sp-4);
   overflow: auto;
   overscroll-behavior: contain;
+  animation: slide-in 0.18s ease-out; // opening: in from the ☰ side
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 
   h2 {
     margin-bottom: var(--sp-2);
@@ -458,6 +463,13 @@ $phone: 720px;
   from {
     translate: -50% -12px;
     opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    translate: -12px 0;
   }
 }
 

@@ -212,7 +212,11 @@ function wake() {
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
-    ctx = new AC();
+    // opening the speakers can hold the page up for half a second (0.4–0.7 s seen on Windows Chrome), freezing
+    // the first tap: start with none and plug them in in the background (browsers without sinkId ignore this)
+    ctx = new AC({ sinkId: { type: 'none' } } as AudioContextOptions);
+    const sink = ctx as AudioContext & { sinkId?: unknown; setSinkId: (id: string) => Promise<void> }; // (not in TS's DOM types yet)
+    if (typeof sink.sinkId === 'object') sink.setSinkId('').catch((e: unknown) => console.warn('[moa] no sound:', e));
     fxBus = ctx.createGain();
     fxBus.gain.value = 2.2; // effects stand out over the music
     fxBus.connect(ctx.destination);

@@ -38,6 +38,9 @@ const MOVES: { anim: AnimKey; speed: number; spin?: number; travel?: boolean }[]
   { anim: 'danceDisco', speed: 0 },
 ];
 
+/** How far (tiles) someone else's character trails the last place they reported, while on the move. */
+const LEAD = 0.3;
+
 /** How long you walk toward a door before going through it (the curtain falls meanwhile, see World). */
 export const ENTER_MS = 650;
 
@@ -95,7 +98,7 @@ export class Sim {
     a.action = m.action;
     if (Math.hypot(m.pos.tx - a.pos.tx, m.pos.ty - a.pos.ty) > 3) a.pos = { ...m.pos };
     const arrive = (agent: Agent) => {
-      agent.anim = m.anim;
+      agent.anim = m.anim === 'walk' ? 'idle' : m.anim; // caught up: stand till they say where next
       agent.heading = m.heading;
     };
     if (m.action === 'dance') arrive(a); // dancing as they go, not walking
@@ -165,13 +168,15 @@ export class Sim {
   private move(a: Agent, dir: Tile, dt: number) {
     const len = Math.hypot(dir.tx, dir.ty);
     const step = (SPEED * dt) / len;
+    const { tx, ty } = a.pos;
     const stuck = !this.free(a.pos); // never trap someone who's already inside a footprint
     const nx = { tx: a.pos.tx + dir.tx * step, ty: a.pos.ty };
     if (stuck || this.free(nx)) a.pos.tx = nx.tx;
     const ny = { tx: a.pos.tx, ty: a.pos.ty + dir.ty * step };
     if (stuck || this.free(ny)) a.pos.ty = ny.ty;
     a.heading = headingOf(dir.tx, dir.ty);
-    a.anim = 'walk';
+    // pushing against a wall: turn to it and stand, not walk on the spot
+    a.anim = a.pos.tx !== tx || a.pos.ty !== ty ? 'walk' : 'idle';
   }
 
   private walk(a: Agent, dt: number) {
@@ -180,7 +185,9 @@ export class Sim {
     const to = a.route[0];
     const dx = to.tx - a.pos.tx, dy = to.ty - a.pos.ty;
     const dist = Math.hypot(dx, dy);
-    const step = SPEED * dt;
+    // someone else's: keep about LEAD behind where they last said they were, quicker as that grows and
+    // easing off as it closes — a late or bunched message changes the pace instead of stopping them dead
+    const step = SPEED * (a.remote ? Math.min(2, Math.max(0.2, dist / LEAD)) : 1) * dt;
     if (dist <= step) {
       a.pos = { ...to };
       a.route.shift();
