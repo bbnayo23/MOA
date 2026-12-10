@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { CharacterLook } from '../data/character';
 import type { ThemeId } from '../data/themes';
 import type { Tile } from '../world/space';
@@ -10,12 +10,23 @@ const url = env.VITE_SUPABASE_URL as string | undefined;
 const key = (env.VITE_SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined;
 
 /**
- * The Supabase project, when one is configured (VITE_SUPABASE_URL / _ANON_KEY).
- * Without it MOA runs on its own: localStorage, mock friends, tab-to-tab realtime.
+ * The Supabase project, when one is configured (VITE_SUPABASE_URL / _ANON_KEY) and answered
+ * at startup (see connect). Without it MOA runs on its own: localStorage, mock friends, tab-to-tab realtime.
  */
-export const supabase = url && key ? createClient(url, key) : null;
-// translations go through MOA's server, which only serves members
-if (supabase) tokenFrom(async () => (await supabase.auth.getSession()).data.session?.access_token);
+export let supabase: SupabaseClient | null = null;
+/** A server is configured but didn't answer at startup: offline mode until the next visit. */
+export let offline = false;
+
+/** Before the app starts: use the server only if it's up (a paused project, no internet → offline mode). */
+export async function connect() {
+  if (!url || !key) return;
+  // ponytail: checked once at startup; losing the server mid-session isn't handled (reload to retry)
+  const up = await fetch(`${url}/auth/v1/health?apikey=${key}`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+  if (!up) return void (offline = true);
+  const sb = (supabase = createClient(url, key));
+  // translations go through MOA's server, which only serves members
+  tokenFrom(async () => (await sb.auth.getSession()).data.session?.access_token);
+}
 
 /** One row of `profiles` (see supabase/migrations). */
 export interface Profile {

@@ -15,7 +15,7 @@ import { usePlaces, useWorldSession } from '../hooks/useWorldSession';
 import { FRIENDS } from '../mock';
 import { ROOM_MAX, type Room } from '../net/rooms';
 import { declineInvite, openDm, useSocial } from '../net/social';
-import { supabase } from '../net/supabase';
+import { offline, supabase } from '../net/supabase';
 import { roomOf, useMoa } from '../store';
 import c from '../styles/common.module.scss';
 import s from '../styles/WorldScreen.module.scss';
@@ -150,10 +150,15 @@ function TopBar({ theme, drawer, toggleDrawer, open }: TopBarProps) {
       <div className={s.place}>
         <span aria-hidden>{theme.emoji}</span>
         <strong>{theme.name}</strong>
-        <button className={s.room} aria-label={`방 목록 (지금 ${here.name}, ${here.members.length}명)`} onClick={() => open('lobby')}>
+        <button
+          className={s.room}
+          aria-label={`방 목록 (지금 ${here.name}, ${offline ? '서버에 연결할 수 없어 오프라인 모드' : `${here.members.length}명`})`}
+          title={offline ? '서버에 연결할 수 없어 오프라인 모드로 열었어요. 새로고침하면 다시 연결해요.' : undefined}
+          onClick={() => open('lobby')}
+        >
           🚪<span className={s.label}>{here.name}</span>
-          <span className={online ? s.live : `${s.live} ${s.off}`}>
-            {online ? `${here.members.length}/${max}` : '다시 연결 중'}
+          <span className={online && !offline ? s.live : `${s.live} ${s.off}`}>
+            {offline ? '오프라인' : online ? `${here.members.length}/${max}` : '다시 연결 중'}
           </span>
         </button>
       </div>
