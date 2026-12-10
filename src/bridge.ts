@@ -21,6 +21,8 @@ export interface ToGame {
   kick: string;
   /** Camera zoom buttons: in / out at the centre, or back to 100% on me. */
   zoom: 'in' | 'out' | 'reset';
+  /** Off to another space from a list or button: the curtain falls over this one first (like a door), then it goes. */
+  travel: ThemeId;
 }
 
 /** World → React events. */

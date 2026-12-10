@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { fromGame } from '../bridge';
+import { fromGame, toGame } from '../bridge';
 import { ACTIONS } from '../data/actions';
 import { HUB, THEMES, THEME_CONFIGS, type ThemeId } from '../data/themes';
 import { host } from '../games/session';
@@ -33,11 +33,10 @@ export function useWorldSession() {
 
 /** Every place you can go from the sidebar: the plaza first, then the eight themes. */
 export function usePlaces(currentId: ThemeId) {
-  const visit = useMoa((st) => st.visit);
   return [THEME_CONFIGS[HUB]!, ...THEMES].map((t) => ({
     ...t,
     here: t.themeId === currentId,
     open: t.themeId in THEME_CONFIGS,
-    go: () => t.themeId !== currentId && visit(t.themeId),
+    go: () => t.themeId !== currentId && toGame.emit('travel', t.themeId), // (the curtain falls first, see World)
   }));
 }

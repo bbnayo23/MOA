@@ -26,6 +26,9 @@ import { Stage } from './Stage';
 import { FACE_CAMERA, T, headingOf, objectYaw, type Tile } from './space';
 import { bake, castShadows, glow } from './toon';
 
+/** How long the curtain takes to fall when you go somewhere from a list or button (a door takes the walk, ENTER_MS). */
+const TRAVEL_MS = 300;
+
 /**
  * The 3D world for one theme, filling its box. React → world commands and
  * world → React events go through bridge.ts; the rules live in Sim, this file
@@ -73,7 +76,7 @@ export function World({ theme, className, paused = false, raised = false }: { th
   const indoor = !!theme.background.walls;
   // a curtain over the world while a space opens (until its first frames are drawn), falling as you take a door
   const [ready, setReady] = useState<ThemeConfig | null>(null);
-  const [going, setGoing] = useState<ThemeConfig | null>(null);
+  const [going, setGoing] = useState<{ to: ThemeConfig; ms: number } | null>(null);
   useEffect(() => {
     if (ready) hideSplash(); // the very first time, the page's loading screen stands in for it
   }, [ready]);
@@ -87,6 +90,15 @@ export function World({ theme, className, paused = false, raised = false }: { th
         if (sim.upsertRemote(player, motion) || before !== player.look) recast((n) => n + 1);
       }),
       toGame.on('peerLeave', (id) => sim.agents.delete(id) && recast((n) => n + 1)),
+      // from a list or button: the curtain falls (quicker than a walk to a door), the space changes behind it
+      toGame.on('travel', (id) => {
+        const to = THEME_CONFIGS[id];
+        if (!to) return useMoa.getState().visit(id); // (a space still being built: its preview)
+        if (sim.leaving) return;
+        sim.leaving = true;
+        setGoing({ to, ms: TRAVEL_MS });
+        setTimeout(() => useMoa.getState().visit(id), TRAVEL_MS);
+      }),
     ];
     // a new space: nothing from the last one is near or hovered any more
     setNear(sim.near);
@@ -102,10 +114,10 @@ export function World({ theme, className, paused = false, raised = false }: { th
 
   const enter = (o: InteractionObject) => {
     const to = THEME_CONFIGS[o.enter!]; // a space still being built only shows its preview: no curtain for that
-    if (sim.goThrough(me, o) && to) setGoing(to);
+    if (sim.goThrough(me, o) && to) setGoing({ to, ms: ENTER_MS });
   };
   const pick = (o: InteractionObject) => (o.enter ? enter(o) : fromGame.emit('objectClick', o.id));
-  const curtain = going ?? theme;
+  const curtain = going?.to ?? theme;
   const above = (o: InteractionObject) => (): [number, number, number] => [o.at.tx * T, MODELS[o.kind].h + 0.3, o.at.ty * T];
   // door signs hang on the front wall above the door, where they stay in view (a shop's: on its sign band)
   const onFront = (o: InteractionObject) => (): [number, number, number] => {
@@ -200,7 +212,7 @@ export function World({ theme, className, paused = false, raised = false }: { th
       <div
         key={curtain.themeId}
         className={`${s.curtain} ${going ? s.falling : ready === theme ? s.lifted : ''}`}
-        style={{ background: curtain.background.sky[0], animationDuration: `${ENTER_MS}ms` }}
+        style={{ background: curtain.background.sky[0], animationDuration: `${going?.ms ?? ENTER_MS}ms` }}
         role="status"
         aria-hidden={!going && ready === theme}
       >

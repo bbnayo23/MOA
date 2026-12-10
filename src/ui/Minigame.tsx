@@ -8,7 +8,7 @@ import { ranking } from '../games/swim';
 import { SwimGame } from '../games/SwimGame';
 import { TennisGame } from '../games/TennisGame';
 import { TimedGame } from '../games/TimedGame';
-import { roomOf, useMoa } from '../store';
+import { crossFade, roomOf, useMoa } from '../store';
 import c from '../styles/common.module.scss';
 import p from '../styles/Panels.module.scss';
 import s from '../styles/Minigame.module.scss';
@@ -16,11 +16,12 @@ import s from '../styles/Minigame.module.scss';
 /** Tennis and swimming have their own 3D scenes; every other game is a timed round on a card. */
 const view = (game: GameId) => (game === 'tennis' || game === 'doubles' ? TennisGame : game === 'swim' || game === 'hurdles' ? SwimGame : TimedGame);
 
-/** Leave the table and stop the action that opened it. */
-const leave = () => {
-  exit();
-  toGame.emit('stop', null);
-};
+/** Leave the table and stop the action that opened it (the game cross-fading back into the world). */
+const leave = () =>
+  crossFade(() => {
+    exit();
+    toGame.emit('stop', null);
+  });
 
 /** Games others have opened in this space: join a seat, or watch. */
 export function GameTables() {

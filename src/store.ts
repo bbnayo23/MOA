@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { toGame } from './bridge';
@@ -143,6 +144,16 @@ const tabId = () => {
 };
 
 /** Come back into the world where I left, if I've been here before. */
+/**
+ * A change of the whole screen (making a character ↔ the world, a game's stage closing): the old picture
+ * cross-fades into the new where the browser can (View Transitions), straight over elsewhere. It happens a
+ * frame later — only for changes nothing reads back at once.
+ */
+export function crossFade(change: () => void) {
+  if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  document.startViewTransition(() => flushSync(change));
+}
+
 const resume = (nickname: string, last: Place | null) =>
   nickname ? { screen: 'world' as const, themeId: last && THEME_CONFIGS[last.themeId] ? last.themeId : HUB } : { screen: 'create' as const };
 
@@ -170,7 +181,7 @@ export const useMoa = create<MoaState>()(
       joinedAt: Date.now(),
       invite: null,
 
-      go: (screen) => set({ screen }),
+      go: (screen) => crossFade(() => set({ screen })),
       showPreview: (preview) => set({ preview }),
       setNickname: (nickname) => set((s) => ({ me: { ...s.me, nickname } })),
       setLook: (patch) => set((s) => ({ me: { ...s.me, look: { ...s.me.look, ...patch } } })),

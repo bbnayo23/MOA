@@ -6,7 +6,7 @@ import s from '../styles/Minigame.module.scss';
 import { AvatarBody, useAvatarPose, useJoints } from '../world/Avatar';
 import { Fan } from './Fan';
 import { MODELS } from '../world/models';
-import { PIXEL_GL, PixelPost, PixelRows } from '../world/pixel';
+import { Drawn, PIXEL_GL, PixelPost, PixelRows } from '../world/pixel';
 import { Sky } from '../world/Stage';
 import { canvasTexture, shimmer, toon } from '../world/toon';
 import { useKeys, useTaps } from './controls';
@@ -161,11 +161,14 @@ export function SwimGame({ match, meId }: { match: Match; meId: string }) {
   });
 
   const [dpr, setDpr] = useState(0.3);
+  // the court / pool fades in once drawn (building it takes a moment; till then, the stage's sky)
+  const [drawn, setDrawn] = useState(false);
   const width = match.seats.length * LANE;
   return (
     <div className={s.game}>
-      <Canvas flat shadows="basic" gl={PIXEL_GL} dpr={dpr} camera={{ fov: 42, position: [width / 2 + 4, 7, 6], near: 0.5, far: 150 }}>
+      <Canvas flat shadows="basic" gl={PIXEL_GL} dpr={dpr} style={{ opacity: +drawn, transition: 'opacity 0.3s ease-out' }} camera={{ fov: 42, position: [width / 2 + 4, 7, 6], near: 0.5, far: 150 }}>
         <PixelRows rows={280} onDpr={setDpr} />
+        <Drawn then={() => setDrawn(true)} />
         <Pool lanes={match.seats.length} fans={match.watchers ?? []} cheer={() => lanes.some((l) => l.sw.time !== null && raceTime() - l.sw.time < 2)} />
         {match.seats.map((p, i) => (
           <SwimmerFigure

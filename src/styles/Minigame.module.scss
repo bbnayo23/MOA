@@ -118,6 +118,11 @@ $phone: 720px;
   border-radius: var(--r-l);
   box-shadow: var(--shadow-m);
   background: #bfe6ff;
+  animation: stage-in 0.25s ease-out; // up over the world, not all at once
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 
   @media (max-width: $phone) {
     grid-row: 2;
@@ -362,4 +367,11 @@ $phone: 720px;
   text-align: center;
   font-size: var(--fs-xs);
   color: var(--c-ink-soft);
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { fromGame } from '../bridge';
+import { fromGame, toGame } from '../bridge';
 import type { CharacterLook } from '../data/character';
 import { HUB, type ThemeConfig, type ThemeId } from '../data/themes';
 import { GAMES } from '../data/games';
@@ -16,7 +16,7 @@ import { FRIENDS } from '../mock';
 import { ROOM_MAX, type Room } from '../net/rooms';
 import { declineInvite, openDm, useSocial } from '../net/social';
 import { offline, supabase } from '../net/supabase';
-import { roomOf, useMoa } from '../store';
+import { crossFade, roomOf, useMoa } from '../store';
 import c from '../styles/common.module.scss';
 import s from '../styles/WorldScreen.module.scss';
 import { AvatarImage } from './AvatarImage';
@@ -57,10 +57,13 @@ export function WorldScreen() {
   }, []);
   if (!theme) return null;
   const hub = theme.themeId === HUB;
-  const close = () => setSheet(null);
+  // panels rise in (CSS) and fade out (a cross-fade), the drawer likewise
+  const close = () => crossFade(() => setSheet(null));
+  const closeDrawer = () => crossFade(() => setDrawer(false));
   const toggle = (which: Sheet) => {
     if (dmUp && which !== sheet) useSocial.setState((x) => ({ dm: { ...x.dm, min: true } })); // fold the whispers down
-    setSheet(sheet === which ? null : which);
+    if (sheet === which) close();
+    else setSheet(which);
   };
 
   return (
@@ -69,9 +72,9 @@ export function WorldScreen() {
       <WorldGuard className={s.game}>
         <World key={roomId} theme={theme} className={s.game} paused={scene && !!game && game !== 'lobby'} raised={!scene && !!game && game !== 'lobby'} />
       </WorldGuard>
-      <TopBar theme={theme} drawer={drawer} toggleDrawer={() => setDrawer(!drawer)} open={toggle} />
+      <TopBar theme={theme} drawer={drawer} toggleDrawer={() => (drawer ? closeDrawer() : setDrawer(true))} open={toggle} />
       <ZoomControls />
-      {drawer && <Sidebar theme={theme} close={() => setDrawer(false)} />}
+      {drawer && <Sidebar theme={theme} close={closeDrawer} />}
       {sheet === 'lobby' && <Lobby close={close} invite={() => toggle('invite')} />}
       {sheet === 'alerts' && <Alerts close={close} />}
       {sheet === 'invite' && <InvitePanel close={close} />}
@@ -139,7 +142,7 @@ function TopBar({ theme, drawer, toggleDrawer, open }: TopBarProps) {
   const alerts = useAlerts().count;
   const unread = useUnread();
   const dmOpen = useSocial((x) => x.dm.open);
-  const { go, enterTheme } = useMoa.getState();
+  const { go } = useMoa.getState();
   const max = here.max ?? ROOM_MAX;
   return (
     <header className={s.top}>
@@ -182,7 +185,7 @@ function TopBar({ theme, drawer, toggleDrawer, open }: TopBarProps) {
           ⚙️
         </button>
         {theme.themeId !== HUB && (
-          <button className={c.btn} aria-label="마을로" onClick={() => enterTheme(HUB)}>
+          <button className={c.btn} aria-label="마을로" onClick={() => toGame.emit('travel', HUB)}>
             🏘️<span className={s.label}> 마을로</span>
           </button>
         )}

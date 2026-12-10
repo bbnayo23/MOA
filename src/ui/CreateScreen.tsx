@@ -3,7 +3,7 @@ import type { AnimKey } from '../data/anims';
 import { LABELS, LOOK_OPTIONS, PRESETS, randomLook, type CharacterLook } from '../data/character';
 import { HUB } from '../data/themes';
 import { supabase } from '../net/supabase';
-import { useMoa } from '../store';
+import { crossFade, useMoa } from '../store';
 import { AvatarPreview } from '../world/Preview';
 import { AvatarImage } from './AvatarImage';
 import { InstallButton } from './InstallButton';
@@ -30,7 +30,7 @@ export function CreateScreen() {
   const [anim, setAnim] = useState<AnimKey>('idle');
   const [login, setLogin] = useState(false);
   const ready = me.nickname.trim().length > 0;
-  const done = () => (returning ? go('world') : enterTheme(HUB));
+  const done = () => (returning ? go('world') : crossFade(() => enterTheme(HUB)));
 
   return (
     <div className={s.page}>

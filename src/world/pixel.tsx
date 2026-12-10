@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
 /**
@@ -97,3 +97,10 @@ export function PixelRows({ rows, onDpr }: { rows: number; onDpr: (dpr: number) 
 
 /** Canvas settings for the pixel look (no smoothing anywhere; shadows with hard, pixel edges). */
 export const PIXEL_GL = { antialias: false, powerPreference: 'high-performance' } as const;
+
+/** Says when a scene's first frames are drawn (built, shaders compiled), so it can fade in rather than pop up half-made. */
+export function Drawn({ then }: { then: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => void (++frames.current === 3 && then()));
+  return null;
+}
