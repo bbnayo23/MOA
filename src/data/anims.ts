@@ -38,7 +38,7 @@ export type AnimKey =
   | 'eat' | 'drink' | 'talk'
   | 'workout' | 'run' | 'stretch' | 'squat'
   | 'swim' | 'tube' | 'splash'
-  | 'swing' | 'serve' | 'rally' | 'ready'
+  | 'swing' | 'serve' | 'rally' | 'ready' | 'courtRun'
   | 'browse' | 'tryOn' | 'pose';
 
 const SIT = { legs: 'sit' } as const;
@@ -199,6 +199,16 @@ export const ANIMS: Record<AnimKey, Anim> = {
   },
   // racket up, on the toes, waiting for the ball (the tennis minigame)
   ready: { fps: 4, frames: [{ arms: 'front', prop: 'racketFwd' }, { arms: 'front', prop: 'racketFwd', bob: 1 }] },
+  // running along the baseline, racket at the ready
+  courtRun: {
+    fps: 10,
+    frames: [
+      { legs: 'stepA', arms: 'front', prop: 'racketFwd' },
+      { arms: 'front', prop: 'racketFwd', bob: -1 },
+      { legs: 'stepB', arms: 'front', prop: 'racketFwd' },
+      { arms: 'front', prop: 'racketFwd', bob: -1 },
+    ],
+  },
   // ready stance, ball comes in, return it
   rally: {
     fps: 4,

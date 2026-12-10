@@ -63,13 +63,35 @@ export function judge(f: Flight, t: number, x: number, aim: number, rally: numbe
   return { ok: true, flight: { by: other(f.by), from: f.to, to: clamp(to, -HALF_W + 0.3, HALF_W - 0.3), dur: flightTime(rally + 1) } };
 }
 
+/** Racket height: a shot leaves from it, and after its bounce the ball comes up to it at the receiver. */
+const HIT = 1.1;
+/** The ball's radius: at the bounce it touches the court. */
+const BALL = 0.15;
+
 /** The ball at t seconds into a flight: across, along (0 at the hitter → 1 at the receiver) and height (it bounces at 70 %). */
 export function ballAt(f: Flight, t: number) {
   const u = Math.min(1.15, Math.max(0, t / f.dur));
   const x = f.from + (f.to - f.from) * Math.min(u, 1);
-  const h = u < 0.7 ? 0.35 + 2.2 * Math.sin((u / 0.7) * Math.PI) * (1 - u * 0.4) : 0.15 + 1.1 * Math.sin(((u - 0.7) / 0.45) * Math.PI);
+  // off the racket, over the net and down to the court; up off it to the next racket (no jump where they meet)
+  const h = u < 0.7 ? HIT + (BALL - HIT) * (u / 0.7) + 2.2 * Math.sin((u / 0.7) * Math.PI) * (1 - u * 0.4) : BALL + 1.1 * Math.sin(((u - 0.7) / 0.45) * Math.PI);
   const z = (f.by === 0 ? 1 : -1) * HALF_L * (1 - 2 * u);
   return { x, z, h: Math.max(0.12, h), u };
+}
+
+export type BallPos = ReturnType<typeof ballAt>;
+
+/**
+ * Where to draw the ball `t` s into a flight that was hit while it was drawn at `was` (a swing a little early
+ * or late meets it short of / past the baseline): it eases from there onto the flight's path over the flight,
+ * instead of jumping to it. Only the picture — the rules go by the flight itself.
+ */
+export function ballShown(f: Flight, t: number, was: BallPos | null): BallPos {
+  const p = ballAt(f, t);
+  if (!was) return p;
+  const k = Math.min(1, Math.max(0, t / f.dur));
+  const left = 1 - k * k * (3 - 2 * k); // how much of the gap is still to close (smoothly 1 → 0)
+  const s = ballAt(f, 0);
+  return { ...p, x: p.x + (was.x - s.x) * left, z: p.z + (was.z - s.z) * left, h: p.h + (was.h - s.h) * left };
 }
 
 /** A point to `winner`: the next point starts slow, and the serve alternates. */

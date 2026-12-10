@@ -22,6 +22,9 @@ interface Lane {
   sw: Swimmer;
   /** For the others: when their last report came in (performance.now() s). */
   heard: number;
+  /** For the others: how far off their last report put them (closed bit by bit, never swimming backwards), and the speed it gave. */
+  fix: number;
+  heardV: number;
   strokes?: number[]; // a computer's stroke times
   next?: number;
   /** A computer's dives (duck race): under each duck or not. */
@@ -40,7 +43,11 @@ const STEP = 1 / 60;
 function advance(l: Lane, t: number, ds: number[]) {
   while (l.simT + STEP <= t) {
     l.simT += STEP;
-    if (l.strokes) while (l.next! < l.strokes.length && l.strokes[l.next!] <= l.simT) l.sw = stroke(l.sw, (l.next! % 2 ? 'R' : 'L') as Arm, l.strokes[l.next!++]);
+    if (l.strokes)
+      while (l.next! < l.strokes.length && l.strokes[l.next!] <= l.simT) {
+        l.sw = stroke(l.sw, (l.next! % 2 ? 'R' : 'L') as Arm, l.strokes[l.next!++]);
+        l.splashAt = now(); // a computer's strokes splash too
+      }
     if (l.plan) ds.forEach((x, k) => l.plan![k] && x > l.sw.d && x - l.sw.d < 0.6 && (l.sw = dive(l.sw, l.simT)));
     l.sw = swimFor(l.sw, STEP, l.simT, ds);
   }
@@ -55,6 +62,8 @@ export function SwimGame({ match, meId }: { match: Match; meId: string }) {
     return match.seats.map((p, i) => ({
       sw: newSwimmer(),
       heard: 0,
+      fix: 0,
+      heardV: 0,
       splashAt: -9,
       simT: 0,
       dip: -9,
@@ -94,7 +103,9 @@ export function SwimGame({ match, meId }: { match: Match; meId: string }) {
         if (i < 0 || i === mine) return;
         const e = data as SwimEv;
         const l = lanes[i];
-        if (e.k === 'p') Object.assign(l, { sw: { ...l.sw, d: e.d, v: e.v }, heard: now(), splashAt: e.v > 0.4 ? now() : l.splashAt, dip: e.u ? raceTime() + 0.25 : l.dip });
+        // where they are: eased onto (not jumped to); a splash only when they sped up, i.e. took a stroke
+        if (e.k === 'p')
+          Object.assign(l, { sw: { ...l.sw, v: e.v }, fix: e.d - l.sw.d, heard: now(), heardV: e.v, splashAt: e.v > l.heardV + 0.02 ? now() : l.splashAt, dip: e.u ? raceTime() + 0.25 : l.dip });
         if (e.k === 'fin') l.sw = { ...l.sw, d: LENGTH, v: 0, time: e.time };
       }),
     [lanes, match.seats, mine],
@@ -113,7 +124,12 @@ export function SwimGame({ match, meId }: { match: Match; meId: string }) {
           told.current = true;
           ev({ k: 'fin', time: l.sw.time } satisfies SwimEv);
         }
-      } else if (l.sw.time === null) l.sw = { ...l.sw, d: Math.min(LENGTH - 0.01, l.sw.d + l.sw.v * dt) }; // coast on their last speed
+      } else if (l.sw.time === null) {
+        // coast on their last speed (the water slowing it, as it does them), closing the gap to their report
+        const fix = l.fix * Math.min(1, dt * 6);
+        l.fix -= fix;
+        l.sw = { ...l.sw, v: l.sw.v * Math.exp(-0.5 * dt), d: Math.min(LENGTH - 0.01, l.sw.d + Math.max(0, l.sw.v * dt + fix)) };
+      }
     });
     if (mine >= 0 && lanes[mine].sw.time === null && now() - sent.current > 0.12) {
       sent.current = now();
@@ -453,13 +469,14 @@ function SwimmerFigure({ look, lane, x, dipped }: { look: Match['seats'][number]
     // under water (the duck race): down below the surface, back up after
     st.dip += ((dipped() ? 1 : 0) - st.dip) * (1 - Math.exp(-dt * 10));
     root.current?.position.set(x, -0.62 * st.dip, -lane.sw.d);
-    // a splash: drops thrown up and out, falling back
+    // a splash: drops thrown up and out round the swimmer, falling back (on the camera's side of them: ahead,
+    // the swimmer's own figure hid them)
     const t = (now() - lane.splashAt) / 0.55;
     drops.current?.children.forEach((d, i) => {
       d.visible = t < 1;
       if (t >= 1) return;
       const a = (i / DROPS) * Math.PI * 2;
-      d.position.set(Math.cos(a) * 0.55 * t, 0.15 + 1.3 * t - 1.6 * t * t, 0.7 + Math.sin(a) * 0.45 * t);
+      d.position.set(Math.cos(a) * 0.7 * t, 0.15 + 1.3 * t - 1.6 * t * t, -0.25 + Math.sin(a) * 0.45 * t);
       d.scale.setScalar(1 - t * 0.6);
     });
   });

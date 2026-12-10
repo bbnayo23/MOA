@@ -1,6 +1,6 @@
 // Runnable check for the minigame rules (tennis 1:1, swim race): `pnpm check`
 import assert from 'node:assert/strict';
-import { ballAt, cpuReturns, EARLY, HALF_L, HALF_W, judge, laneOf, LATE, newScore, point, REACH, receiverOf, serve, serverOf, teamOf, winnerOf, WIN, type Flight } from '../src/games/tennis.ts';
+import { ballAt, ballShown, cpuReturns, EARLY, flightTime, HALF_L, HALF_W, judge, laneOf, LATE, newScore, point, REACH, receiverOf, serve, serverOf, teamOf, winnerOf, WIN, type Flight } from '../src/games/tennis.ts';
 import { cpuDives, cpuStrokes, dive, DIVE, ducks, LENGTH, newSwimmer, ranking, seeded, stroke, swimFor, under, V_MAX, BEAT, type Swimmer } from '../src/games/swim.ts';
 import {
   bites, cpuScore, deal, DRINKS, FISH, fits, gauge, grade, guide, isDrink, jerk, NEXT_LOOK, NEXT_ORDER, orders, rep, REP_LOCK, REQUESTS, requests, ROUND, wait, type TimedId,
@@ -25,6 +25,27 @@ assert.ok(wild.ok && Math.abs(wild.flight.to) < 3.2);
 assert.equal(ballAt(f, 0).z, -HALF_L);
 assert.equal(ballAt(f, f.dur).z, HALF_L);
 assert.ok(ballAt(f, f.dur * 0.35).h > ballAt(f, f.dur * 0.7).h, 'it arcs, then bounces');
+// drawn without jumps: through the bounce, at a hit on time, and — eased over — a hit as early or late as allowed;
+// and a shot never flies backwards on its way
+const gap = (a: { x: number; z: number; h: number }, b: { x: number; z: number; h: number }) => Math.hypot(a.x - b.x, a.z - b.z, a.h - b.h);
+for (let rally = 0; rally < 14; rally++) {
+  const g: Flight = { by: 1, from: 0.5, to: -1, dur: flightTime(rally) };
+  assert.ok(gap(ballAt(g, g.dur * 0.7 - 1e-6), ballAt(g, g.dur * 0.7 + 1e-6)) < 0.01, 'no jump at the bounce');
+  for (const late of [-EARLY + 0.001, 0, LATE - 0.001]) {
+    const r = judge(g, g.dur + late, g.to, 0, rally);
+    assert.ok(r.ok);
+    const was = ballAt(g, g.dur + late);
+    assert.ok(gap(ballShown(r.flight, 0, was), was) < 1e-9, `rally ${rally}, ${late.toFixed(2)} s off: starts where the ball was`);
+    if (!late) assert.ok(gap(ballAt(r.flight, 0), was) < 0.05, 'on time: off the racket where it came in');
+    let z = was.z;
+    for (let t = 1 / 60; t <= r.flight.dur; t += 1 / 60) {
+      const p = ballShown(r.flight, t, was);
+      assert.ok(p.z <= z + 1e-9, `rally ${rally}, ${late.toFixed(2)} s off: never back towards the hitter`); // (side 0 hits towards −z)
+      z = p.z;
+    }
+    assert.ok(gap(ballShown(r.flight, r.flight.dur, was), ballAt(r.flight, r.flight.dur)) < 1e-9, 'lands right on its flight');
+  }
+}
 // a serve lands in the court
 assert.ok(Math.abs(serve(0, 2, 0).to) < 3.2);
 // scoring: alternate serves; first to WIN

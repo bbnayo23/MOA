@@ -14,7 +14,7 @@ import { useHeld } from './controls';
 import { ev, finish, onEvent, type Match, type Seat } from './session';
 import { seeded } from './swim';
 import {
-  ballAt,
+  ballShown,
   cpuReturns,
   flightTime,
   HALF_L,
@@ -31,6 +31,7 @@ import {
   serverOf,
   teamOf,
   winnerOf,
+  type BallPos,
   type Flight,
   type Score,
   type Side,
@@ -42,6 +43,8 @@ interface Live {
   flight: Flight | null;
   /** When the flight began, on this screen's clock (seconds). */
   t0: number;
+  /** Where the ball was drawn when it was hit (it eases from there onto the flight). */
+  was: BallPos | null;
   /** Each seat's place along its baseline. */
   x: number[];
   /** Where the other players last said they were. */
@@ -77,6 +80,7 @@ export function TennisGame({ match, meId }: { match: Match; meId: string }) {
     score: newScore(),
     flight: null,
     t0: 0,
+    was: null,
     x: match.seats.map((_, i) => home(i)),
     seen: match.seats.map((_, i) => home(i)),
     swungAt: match.seats.map(() => -9),
@@ -110,6 +114,8 @@ export function TennisGame({ match, meId }: { match: Match; meId: string }) {
   };
   /** A shot by seat `by` (its swing shows). */
   const shoot = (f: Flight, by: number, tell: boolean) => {
+    const prev = live.flight; // (a serve starts from the racket)
+    live.was = prev ? ballShown(prev, now() - live.t0, live.was) : null;
     live.flight = f;
     live.t0 = now();
     live.swungAt[by] = now();
@@ -428,8 +434,16 @@ function Scoreboard({ names, points }: { names: [string, string]; points: [numbe
 function Player({ look, seat, team, live }: { look: Match['seats'][number]['look']; seat: number; team: Side; live: Live }) {
   const joints = useJoints();
   const root = useRef<THREE.Group>(null);
-  useAvatarPose(joints, look, () => (now() - live.swungAt[seat] < 0.55 ? 'swing' : 'ready'));
-  useFrame(() => root.current?.position.set(live.x[seat], 0, (team === 0 ? 1 : -1) * (HALF_L + 0.5)));
+  const run = useRef({ x: live.x[seat], speed: 0 }).current;
+  // running along the baseline: legs going (not gliding in the ready stance)
+  useAvatarPose(joints, look, () => (now() - live.swungAt[seat] < 0.55 ? 'swing' : run.speed > 0.8 ? 'courtRun' : 'ready'));
+  useFrame((_, dt) => {
+    // how fast they're going (smoothed: someone else's position comes in steps)
+    const v = Math.abs(live.x[seat] - run.x) / Math.max(dt, 1e-3);
+    run.x = live.x[seat];
+    run.speed += (v - run.speed) * Math.min(1, dt * 15);
+    root.current?.position.set(live.x[seat], 0, (team === 0 ? 1 : -1) * (HALF_L + 0.5));
+  });
   return (
     <group ref={root} rotation={[0, team === 0 ? Math.PI : 0, 0]}>
       <AvatarBody look={look} joints={joints} />
@@ -450,7 +464,7 @@ function Ball({ live }: { live: Live }) {
     const f = live.flight;
     for (const r of [ball, shadow, aim, trail]) if (r.current) r.current.visible = !!f;
     if (!f) return void (past.current = []);
-    const p = ballAt(f, now() - live.t0);
+    const p = ballShown(f, now() - live.t0, live.was);
     ball.current?.position.set(p.x, p.h, p.z);
     shadow.current?.position.set(p.x, 0.02, p.z);
     // it lands on the far baseline from whoever hit it

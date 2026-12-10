@@ -33,12 +33,19 @@ export interface BoardProps {
   listen: (fn: (from: string, v: unknown) => void) => () => void;
 }
 
-/** Re-render every `ms` (a board's animation). */
+/** Re-render every `ms` (a board's animation), on the screen's own frames (0: every frame, for things that glide). */
 function useTick(ms: number) {
   const [, set] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => set((x) => x + 1), ms);
-    return () => clearInterval(id);
+    let raf = 0, last = 0;
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      if (t - last < ms - 4) return; // (−4: a frame due a hair early still counts)
+      last = t;
+      set((x) => x + 1);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
   }, [ms]);
   return () => set((x) => x + 1);
 }
@@ -181,7 +188,7 @@ export function Barista({ seed, clock, live, score }: BoardProps) {
 
 // ── 🦵 squats ───────────────────────────────────────────────────────────────
 export function Squat({ seed, clock, live, score }: BoardProps) {
-  useTick(30);
+  useTick(0); // the marker glides
   const st = useRef({ n: 0, from: 0, lock: 0, pts: 0 }).current;
   const [say, tell] = useSay();
   const t = clock();
@@ -343,7 +350,7 @@ export function Styling({ seed, clock, live, score }: BoardProps) {
 
 // ── 🕊️ breathing together ───────────────────────────────────────────────────
 export function Breath({ clock, live, players, me, send, listen }: BoardProps) {
-  useTick(50);
+  useTick(0); // circles swell and shrink
   const st = useRef({ on: false, me: 0, last: 0, them: {} as Record<string, number>, holding: {} as Record<string, boolean> }).current;
   useEffect(() => listen((from, v) => void (st.holding[from] = !!v)), [listen, st]);
   const t = clock();
@@ -537,7 +544,7 @@ const LANES = [
 ];
 
 export function Rhythm({ seed, clock, live, score }: BoardProps) {
-  useTick(30);
+  useTick(0); // notes fall
   const ns = useMemo(() => notes(seed), [seed]);
   const st = useRef({ hit: new Set<number>(), pts: 0, flash: [-9, -9, -9] }).current;
   const [say, tell] = useSay();
