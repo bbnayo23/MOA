@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { fromGame, toGame } from '../bridge';
 import { ART } from './Avatar';
-import { ZOOM, clampCenter, clampZoom, fitZoom, gesture, groundAt, place, snap } from './camera';
+import { PITCH, ZOOM, clampCenter, clampZoom, fitZoom, gesture, groundAt, place, snap } from './camera';
 import { walkRadius } from './path';
 import type { Agent, Sim } from './sim';
 import { T } from './space';
@@ -14,11 +14,17 @@ const BASE = 12.5;
 const DIST = 100;
 /** How far in from the map's edge the camera centre may go at 100%. */
 const MARGIN = T * 1.5;
+/** Screen right and screen down, along the ground (the camera looks from the +x +z side); down is foreshortened by the tilt. */
+const RIGHT = new THREE.Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);
+const DOWN = new THREE.Vector3(Math.SQRT1_2, 0, Math.SQRT1_2);
+const SIN_PITCH = Math.sin(PITCH);
+const tmp = new THREE.Vector3();
+const drifted = new THREE.Vector3();
 
 interface Cam {
   zoom: number;
   zoomTo: number;
-  /** As far out as this screen goes: the whole space in view (at most 50%). */
+  /** As far out as this screen goes: the space still filling it edge to edge (at least out to 50%). */
   min: number;
   /** Where the camera follows me to (eased). */
   focus: THREE.Vector3 | null;
@@ -38,9 +44,9 @@ interface Cam {
 /**
  * Quarter-view camera that follows me, plus zoom (wheel at the cursor, pinch
  * between the fingers, the +/− buttons at the centre) and pan (drag the
- * ground). Zooming out goes until the whole space fits the screen, the view
- * drifting to its middle on the way; zoomed in it never shows past the map,
- * and once I walk off it comes back to me.
+ * ground). Zooming out goes until the space fills the screen edge to edge (not
+ * a patch in the middle of it), the view drifting to its middle on the way;
+ * zoomed in it never shows past the map, and once I walk off it comes back to me.
  */
 /** `onDpr`: the canvas's pixel ratio this zoom wants (the canvas takes it as its `dpr` prop, so a re-render keeps it). */
 export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Agent; raised?: boolean; onDpr: (dpr: number) => void }) {
@@ -55,29 +61,37 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     c.focus = null;
     c.anchor = null;
   }, [sim, c]);
-  // the ground the camera may show: the map, or outdoors the round land around it (`fit`: its edge)
+  // the ground the camera may show: the map, or outdoors the round land around it; all the way out, the map
+  // (`floor`: its corners) fills the screen
   const ground = useMemo(() => {
     const S = sim.size * T, mid = new THREE.Vector3(S / 2, 0, S / 2);
-    if (!sim.wild) {
-      const fit = [0, S].flatMap((x) => [0, S].flatMap((z) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 3, z)]));
-      return { lo: 0, hi: S, mid, fit };
-    }
-    const R = walkRadius(sim.size, sim.wild) * T;
-    const fit = Array.from({ length: 24 }, (_, i) => new THREE.Vector3(mid.x + Math.cos((i / 24) * Math.PI * 2) * R, 0, mid.z + Math.sin((i / 24) * Math.PI * 2) * R));
-    return { lo: mid.x - R, hi: mid.x + R, mid, fit };
+    const R = sim.wild ? walkRadius(sim.size, sim.wild) * T : S / 2;
+    const floor = [0, S].flatMap((x) => [0, S].map((z) => new THREE.Vector3(x, 0, z)));
+    return { lo: mid.x - R, hi: mid.x + R, mid, floor };
   }, [sim]);
 
-  // where the camera looks, given the current pan (pan is trimmed so it can't build up past the edge)
-  const look = (aspect: number) => {
+  // where the camera looks, given the current pan (pan is trimmed so it can't build up past the edge);
+  // `view`: the world height on screen
+  const look = (aspect: number, view: number) => {
     const centre = clampCenter(c.focus!.clone().add(c.pan), ground.lo, ground.hi, c.zoom, MARGIN);
     c.pan.subVectors(centre, c.focus!);
-    // zooming out drifts the view to the middle: all the way out, the whole space is in view
-    const out = THREE.MathUtils.clamp((1 / c.zoom - 1) / (1 / c.min - 1), 0, 1);
-    centre.lerp(ground.mid, out);
     // a little past me so I stand slightly below the middle; on phones a bit higher, clear of the chat dock;
     // with a game card over the bottom of the screen, up in the top part
     const ahead = (aspect < 1 ? 0.45 : -0.5) + (c.lift * (aspect < 1 ? 5.5 : 4.6)) / c.zoom;
-    return centre.add(new THREE.Vector3(ahead, 0.6, ahead));
+    centre.add(new THREE.Vector3(ahead, 0.6, ahead));
+    // zooming out drifts the view to the middle: all the way out, the space fills the screen…
+    const out = THREE.MathUtils.clamp((1 / c.zoom - 1) / (1 / c.min - 1), 0, 1);
+    const drift = drifted.subVectors(ground.mid, centre).setY(0).multiplyScalar(out);
+    // …but not so far that it takes me off the screen, or under the bars over it: then it drifts only so far.
+    // (Only the drift gives way: a view dragged, or zoomed in at the cursor, somewhere else stays put.)
+    // ponytail: the bars' share of the screen is a fixed guess (top bar; dock, taller on an upright phone); measure the DOM if they change a lot
+    const w = view * aspect, top = 0.1 * view + 2, bottom = (aspect < 1 ? 0.4 : 0.15) * view, side = 0.05 * w + 0.5;
+    const v = tmp.subVectors(c.focus!, centre).sub(drift);
+    const x = v.dot(RIGHT), y = v.dot(DOWN) * SIN_PITCH; // where I'd stand, from the middle of the screen
+    const back = (over: number, along: number) => (over * along < 0 ? Math.sign(over) * Math.min(Math.abs(over), Math.abs(along)) : 0);
+    const bx = back(x - THREE.MathUtils.clamp(x, -w / 2 + side, w / 2 - side), drift.dot(RIGHT));
+    const by = back((y - THREE.MathUtils.clamp(y, -view / 2 + top, view / 2 - bottom)) / SIN_PITCH, drift.dot(DOWN));
+    return centre.add(drift).addScaledVector(RIGHT, bx).addScaledVector(DOWN, by);
   };
 
   useFrame(({ size }, dtRaw) => {
@@ -106,7 +120,7 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     const screen = `${size.width}x${size.height}:${ground.hi - ground.lo}`;
     if (screen !== fitted.current) {
       fitted.current = screen;
-      c.min = Math.min(0.5, Math.max(ZOOM.min, fitZoom(ground.fit, ground.mid, aspect, base)));
+      c.min = Math.min(0.5, Math.max(ZOOM.min, fitZoom(ground.floor, ground.mid, aspect, base)));
       c.zoomTo = clampZoom(c.zoomTo, c.min);
     }
     // the view's height in the world; the picture is always ART pixels per world unit, so zooming
@@ -122,13 +136,13 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     }
     const want = Math.min(window.devicePixelRatio, (ART * view) / size.height);
     if (Math.abs(want - dpr.current) > dpr.current * 0.01) onDpr((dpr.current = want));
-    place(camera, look(aspect), DIST);
+    place(camera, look(aspect, view), DIST);
     if (c.anchor) {
       const now = groundAt(camera, c.anchor.ndc);
       if (now) {
         c.pan.x += c.anchor.world.x - now.x;
         c.pan.z += c.anchor.world.z - now.z;
-        place(camera, look(aspect), DIST);
+        place(camera, look(aspect, view), DIST);
       }
       if (c.zoom === c.zoomTo) c.anchor = null;
     }

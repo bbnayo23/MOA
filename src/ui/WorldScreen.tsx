@@ -159,7 +159,10 @@ function TopBar({ theme, drawer, toggleDrawer, open }: TopBarProps) {
           title={offline ? '서버에 연결할 수 없어 오프라인 모드로 열었어요. 새로고침하면 다시 연결해요.' : undefined}
           onClick={() => open('lobby')}
         >
-          🚪<span className={s.label}>{here.name}</span>
+          <span className={s.door} aria-hidden>
+            🚪
+          </span>
+          <span className={s.label}>{here.name}</span>
           <span className={online && !offline ? s.live : `${s.live} ${s.off}`}>
             {offline ? '오프라인' : online ? `${here.members.length}/${max}` : '다시 연결 중'}
           </span>
@@ -185,7 +188,7 @@ function TopBar({ theme, drawer, toggleDrawer, open }: TopBarProps) {
           ⚙️
         </button>
         {theme.themeId !== HUB && (
-          <button className={c.btn} aria-label="마을로" onClick={() => toGame.emit('travel', HUB)}>
+          <button className={`${c.btn} ${s.toHub}`} aria-label="마을로" onClick={() => toGame.emit('travel', HUB)}>
             🏘️<span className={s.label}> 마을로</span>
           </button>
         )}

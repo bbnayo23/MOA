@@ -32,17 +32,22 @@ assert.equal(clampZoom(5), 2);
 assert.equal(clampZoom(0.01), 0.05);
 assert.equal(clampZoom(0.3, 0.42), 0.42); // this screen's own limit
 
-// all the way out, the whole map fits: a phone (portrait) gets to go further out than a wide screen
+// all the way out, the map still fills the screen edge to edge (wide screen and phone alike): the middle of
+// every screen edge is over the map — and a little further out, one way or the other, it isn't any more
 const mid = new THREE.Vector3(19.2, 0, 19.2);
 const corners = [0, 38.4].flatMap((x) => [0, 38.4].map((z) => new THREE.Vector3(x, 0, z)));
-const wide = fitZoom(corners, mid, 16 / 10, 9.2);
-const phone = fitZoom(corners, mid, 390 / 844, 9.2 * 1.43);
-assert.ok(phone < wide && wide < 1, `phone ${phone.toFixed(2)} < wide ${wide.toFixed(2)}`);
-const out = ortho(16 / 10, 9.2 / wide);
-place(out, mid, 100);
-for (const [x, z] of [[0, 0], [38.4, 0], [0, 38.4], [38.4, 38.4]]) {
-  const v = new THREE.Vector3(x, 0, z).project(out);
-  assert.ok(Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1, `corner ${x},${z} on screen`);
+const edges = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => new THREE.Vector2(x * 0.999, y * 0.999));
+const onMap = (view: THREE.Camera) =>
+  edges.map((e) => groundAt(view, e)!).map((g) => g.x > -1e-6 && g.z > -1e-6 && g.x < 38.4 + 1e-6 && g.z < 38.4 + 1e-6);
+for (const [aspect, base] of [[16 / 10, 9.2], [390 / 844, 9.2 * 1.43], [21 / 9, 9.2]]) {
+  const z = fitZoom(corners, mid, aspect, base);
+  assert.ok(z < 1, `aspect ${aspect.toFixed(2)}: you can still zoom out (${z.toFixed(2)})`);
+  const out = ortho(aspect, base / z);
+  place(out, mid, 100);
+  assert.ok(onMap(out).every(Boolean), `aspect ${aspect.toFixed(2)}: the map reaches every edge`);
+  const further = ortho(aspect, (base / z) * 1.05);
+  place(further, mid, 100);
+  assert.ok(!onMap(further).every(Boolean), `aspect ${aspect.toFixed(2)}: no further out than that`);
 }
 
 // the pixel grid: snapping moves the camera less than a pixel, and a still point then lands on whole pixels

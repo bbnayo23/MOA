@@ -3,6 +3,10 @@
 // Phones collapse it to one column with the dock at the bottom.
 
 $phone: 720px;
+// the dock stacks (actions over the chat) on phones and on tablets held upright
+$stacked: '(max-width: 720px), (max-width: 1024px) and (orientation: portrait)';
+// touch screens without room for rows of buttons (phones, either way up): the actions are one row you swipe along
+$swipe: '(max-width: 720px), (max-height: 520px)';
 
 %glass {
   background: rgba(255, 255, 255, 0.82);
@@ -138,10 +142,39 @@ $phone: 720px;
 
   @media (max-width: $phone) {
     height: 48px;
-    gap: var(--sp-2);
+    gap: 6px;
+    padding: 0 4px;
 
     h1 {
       display: none;
+    }
+
+    .place {
+      gap: 4px;
+    }
+
+    // every pixel to the place's name (a 360px phone left it a "…")
+    .menu {
+      width: 36px;
+      height: 36px;
+    }
+
+    .room {
+      padding: 0 6px;
+    }
+
+    // folded away: the dot and count still open the rooms; the village is the first place in ☰
+    .door,
+    .toHub {
+      display: none;
+    }
+
+    .user {
+      gap: 4px;
+
+      button {
+        padding: 0 6px;
+      }
     }
   }
 
@@ -500,7 +533,7 @@ $phone: 720px;
     pointer-events: auto;
   }
 
-  @media (max-width: $phone) {
+  @media #{$stacked} {
     flex-direction: column-reverse;
     align-items: center;
     gap: var(--sp-2);
@@ -510,13 +543,21 @@ $phone: 720px;
 .actions {
   @extend %glass;
   display: flex;
+  // more than fit on a line: onto the next, centred (a space can have ten) — none hidden off the end
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   max-width: 100%;
   margin: 0 auto;
   padding: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
   border-radius: var(--r-pill);
+
+  @media #{$swipe} {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 .target {
@@ -549,7 +590,8 @@ $phone: 720px;
   font-size: 11px;
   pointer-events: none;
 
-  @media (max-width: $phone), (max-height: 520px) {
+  // keyboard tips: only where there's room beside the chat and the actions (it never squeezes them)
+  @media (max-width: 1439px), (max-height: 520px) {
     display: none;
   }
 }
@@ -571,7 +613,7 @@ $phone: 720px;
   flex-direction: column;
   border-radius: var(--r-l);
 
-  @media (max-width: $phone) {
+  @media #{$stacked} {
     width: 100%;
   }
 }

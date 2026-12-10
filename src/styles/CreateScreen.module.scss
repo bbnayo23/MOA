@@ -66,7 +66,8 @@
 }
 
 .stage {
-  height: 320px;
+  // never the whole screen (a phone on its side): the name and the way in stay close below
+  height: min(320px, 40vh);
   overflow: hidden;
   border-radius: var(--r-m);
   background: linear-gradient(#cfc4f5, #f7d6e4 75%, #fbe8ef);
@@ -78,7 +79,7 @@
   }
 
   @media (max-width: 720px) {
-    height: 260px;
+    height: min(260px, 40vh);
   }
 }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** Zoom: 1 = 100%. How far out you can go depends on the screen (see `fitZoom`); `min` is the floor. */
+/** Zoom: 1 = 100%. How far out you can go depends on the screen and the space (see `fitZoom`); `min` is the floor. */
 export const ZOOM = { min: 0.05, max: 2, step: 1.25 };
 export const clampZoom = (z: number, min = ZOOM.min) => Math.min(ZOOM.max, Math.max(min, z));
 
@@ -37,22 +37,23 @@ export function clampCenter(c: THREE.Vector3, lo: number, hi: number, zoom: numb
 }
 
 /**
- * The zoom at which all these points (the map's corners and a building's height
- * above them, or the edge of the open land round it) fit on screen, looking at
- * `mid` (`base`: the world height the view shows at 100%, `aspect`: width / height).
+ * As far out as the view goes: the zoom at which the space (its floor's `corners`), seen from straight over
+ * `mid`, still reaches every edge of the screen — it fills the screen, not a patch in the middle of it
+ * (`base`: the world height the view shows at 100%, `aspect`: width / height).
  */
-export function fitZoom(points: THREE.Vector3[], mid: THREE.Vector3, aspect: number, base: number) {
+export function fitZoom(corners: THREE.Vector3[], mid: THREE.Vector3, aspect: number, base: number) {
   const probe = new THREE.OrthographicCamera();
   place(probe, mid, 50);
   const right = new THREE.Vector3().setFromMatrixColumn(probe.matrixWorld, 0);
   const up = new THREE.Vector3().setFromMatrixColumn(probe.matrixWorld, 1);
   const d = new THREE.Vector3();
-  let need = 0; // the view height it takes
-  for (const p of points) {
+  let tall = 0, wide = 0; // how far the floor reaches on screen, as view heights
+  for (const p of corners) {
     d.subVectors(p, mid);
-    need = Math.max(need, (Math.abs(d.dot(up)) * 2) / 0.88, (Math.abs(d.dot(right)) * 2) / 0.94 / aspect);
+    tall = Math.max(tall, Math.abs(d.dot(up)) * 2);
+    wide = Math.max(wide, (Math.abs(d.dot(right)) * 2) / aspect);
   }
-  return base / need;
+  return base / Math.min(tall, wide); // out to whichever way it runs out first
 }
 
 const r = new THREE.Vector3();
