@@ -623,8 +623,14 @@ $swipe: '(max-width: 720px), (max-height: 520px)';
   overflow-y: auto;
   padding: var(--sp-3) var(--sp-4) 0;
   font-size: var(--fs-s);
+  // Korean wraps at the spaces, as in the bubbles (not "…봐 / 요"); a run with none still breaks
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
   // older lines fade out at the top
   mask-image: linear-gradient(transparent, #000 24px);
+  // opening up to read (typing, 💬) and back: it grows and shrinks, not jumps
+  transition: max-height 0.2s ease-out;
 
   &:empty {
     display: none;
@@ -632,6 +638,15 @@ $swipe: '(max-width: 720px), (max-height: 520px)';
 
   li {
     padding: 1px 0;
+    animation: line-in 0.2s ease-out; // a new line rises into place
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    li {
+      animation: none;
+    }
   }
 
   b {
@@ -745,4 +760,11 @@ $swipe: '(max-width: 720px), (max-height: 520px)';
 .whisper input {
   border-color: var(--c-lavender);
   background: #f6f1ff;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }

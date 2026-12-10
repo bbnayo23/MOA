@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { openDm, sendDm, useSocial } from '../net/social';
 import { supabase } from '../net/supabase';
@@ -17,9 +17,7 @@ export function useChat() {
   const logRef = useRef<HTMLOListElement>(null);
   const targets = useWhisperTargets();
 
-  useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [messages]);
+  useStickToBottom(logRef, messages, messages.at(-1)?.playerId === useMoa.getState().me.id);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -63,6 +61,23 @@ export function useChat() {
     },
     blurOnEscape: (e: KeyboardEvent<HTMLInputElement>) => e.key === 'Escape' && e.currentTarget.blur(),
   };
+}
+
+/**
+ * A scrolling list of lines that keeps to its newest one as lines come in (`lines` changed) — unless it had
+ * been scrolled up to read back, where it stays put; a line of `mine` always goes down to show it.
+ */
+export function useStickToBottom(ref: RefObject<HTMLElement | null>, lines: unknown, mine: boolean) {
+  const seen = useRef<{ el: HTMLElement | null; height: number }>({ el: null, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (el !== seen.current.el) seen.current = { el, height: 0 }; // a new list (another conversation): start at its end
+    // how far from the end it was before this line came in (new lines only add below; scrollTop hasn't moved)
+    const wasAtEnd = seen.current.height - el.scrollTop - el.clientHeight < 24;
+    if (wasAtEnd || mine) el.scrollTop = el.scrollHeight;
+    seen.current.height = el.scrollHeight;
+  }, [ref, lines, mine]);
 }
 
 /** Whom I could whisper to from the chat box: people in my place, friends, and whoever I've whispered with. */

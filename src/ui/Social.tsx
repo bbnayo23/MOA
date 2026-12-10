@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { HUB, THEME_CONFIGS, THEMES } from '../data/themes';
+import { useStickToBottom } from '../hooks/useChat';
 import { useAlerts, useInvitePanel, useProfileCard, useSettings, useWhispers } from '../hooks/useSocialPanels';
 import { DM_POLICY, useSocial, VISIBILITY, type DmPolicy, type Visibility } from '../net/social';
 import { LANGS, type Lang } from '../net/translate';
@@ -88,6 +89,9 @@ export function ProfileCard() {
 /** The whisper window: floats over the world, folds down to a pill, keeps up while you walk. */
 export function Whispers() {
   const w = useWhispers();
+  // the newest whisper in view as they come (and always the one I just sent), unless I've scrolled up to read back
+  const thread = useRef<HTMLOListElement>(null);
+  useStickToBottom(thread, w.lines, !!w.lines.at(-1)?.mine);
   if (!w.open)
     return null;
   if (w.min)
@@ -115,7 +119,7 @@ export function Whispers() {
       </header>
       {w.with ? (
         <>
-          <ol className={s.thread} aria-live="polite">
+          <ol ref={thread} className={s.thread} aria-live="polite">
             {w.lines.map((l) => (
               <li key={l.id} className={l.mine ? s.mine : undefined}>
                 {l.text}

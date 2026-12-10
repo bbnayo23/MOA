@@ -69,7 +69,10 @@ button.tag {
   word-break: keep-all;
   overflow-wrap: anywhere;
   box-shadow: var(--shadow-m);
-  animation: pop 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+  // pops up; near the end of its time (--fade, set per line) it fades away rather than vanishing
+  animation:
+    pop 0.18s cubic-bezier(0.3, 1.6, 0.6, 1),
+    fade-out 0.3s ease-in var(--fade, 3.2s) forwards;
 
   // tail
   &::after {
@@ -324,5 +327,11 @@ button.tag {
     font: inherit;
     font-weight: 700;
     cursor: pointer;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }

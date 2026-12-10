@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { fromGame, toGame } from '../bridge';
 import { sfx } from '../audio';
@@ -201,7 +201,7 @@ export function World({ theme, className, paused = false, raised = false }: { th
           if (!a) return null;
           const emoji = /^[\p{Extended_Pictographic}️‍\s]+$/u.test(text);
           return (
-            <p key={`${id}${text}`} ref={labels.bind(`bubble:${id}`, head(a))} className={emoji ? `${s.bubble} ${s.emoji}` : s.bubble}>
+            <p key={`${id}${text}`} ref={labels.bind(`bubble:${id}`, head(a))} className={emoji ? `${s.bubble} ${s.emoji}` : s.bubble} style={{ '--fade': `${bubbleLife(text) - 300}ms` } as CSSProperties}>
               {text}
             </p>
           );
@@ -312,6 +312,9 @@ function useMoods() {
   };
 }
 
+/** How long a speech bubble stays up: longer for more to read (it fades out over its last 0.3 s). */
+const bubbleLife = (text: string) => 3500 + text.length * 70;
+
 /** What each player said last, for a few seconds. */
 function useBubbles() {
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
@@ -323,7 +326,7 @@ function useBubbles() {
       clearTimeout(timers.get(playerId));
       timers.set(
         playerId,
-        setTimeout(() => setBubbles(({ [playerId]: _, ...rest }) => rest), 3500 + text.length * 70),
+        setTimeout(() => setBubbles(({ [playerId]: _, ...rest }) => rest), bubbleLife(text)),
       );
     });
     return () => {

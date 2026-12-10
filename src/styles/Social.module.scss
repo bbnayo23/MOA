@@ -199,6 +199,11 @@ $below-top: calc(max(var(--sp-3), env(safe-area-inset-top)) + 64px);
     line-height: 1.4;
     word-break: keep-all;
     overflow-wrap: anywhere;
+    animation: line-in 0.2s ease-out; // a new whisper rises into place
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
 
     small {
       display: block;
@@ -467,5 +472,12 @@ $below-top: calc(max(var(--sp-3), env(safe-area-inset-top)) + 64px);
     padding: var(--sp-5);
     text-align: center;
     word-break: keep-all;
+  }
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
   }
 }
