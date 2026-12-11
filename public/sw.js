@@ -1,5 +1,5 @@
-// MOA service worker: opens instantly (and offline) from cache, always prefers fresh pages.
-const CACHE = 'moa-v1';
+// MONGLE service worker: opens instantly (and offline) from cache, always prefers fresh pages.
+const CACHE = 'mongle-v1';
 // ponytail: runtime cache capped by entry count, not a build-time precache list; switch to one if offline must be exact.
 const MAX_ENTRIES = 40;
 
