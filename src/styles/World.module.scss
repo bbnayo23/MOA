@@ -152,6 +152,11 @@ button.tag {
     border-color: var(--c-primary);
   }
 
+  // a fingertip-sized target on touch screens
+  @media (pointer: coarse) {
+    padding: 8px 11px 7px;
+  }
+
   // how many are inside
   b {
     margin-left: 6px;

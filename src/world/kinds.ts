@@ -110,7 +110,7 @@ export const KINDS: Record<ArtKind, { foot?: number; light?: string; face?: numb
   shoppingBags: {},
   shoeShelf: { foot: 0.3 },
   bouquet: { foot: 0.2 },
-  // a shop stands on the map's back edge: its footprint reaches from the wall to its front
+  // a shop round the plaza's square
   shop: { foot: 0.95 },
   // past the map's edge (scenery): no footprint
   house: {},

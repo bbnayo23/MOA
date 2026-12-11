@@ -117,10 +117,11 @@ $swipe: '(max-width: 720px), (max-height: 520px)';
     font-size: 18px;
   }
 
-  // phones: float on the right edge of the middle area (a bottom sheet may slide over it)
+  // phones: float at the top of the right edge, clear of the town's shop signs (a bottom sheet may slide over it)
   @media (max-width: $phone) {
     grid-area: panel;
     justify-self: end;
+    align-self: start;
   }
 }
 

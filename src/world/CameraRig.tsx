@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { fromGame, toGame } from '../bridge';
+import { HUB } from '../data/themes';
 import { ART } from './Avatar';
 import { PITCH, ZOOM, clampCenter, clampZoom, fitZoom, gesture, groundAt, place, snap } from './camera';
 import { walkRadius } from './path';
@@ -26,6 +27,8 @@ interface Cam {
   zoomTo: number;
   /** As far out as this screen goes: the space still filling it edge to edge (at least out to 50%). */
   min: number;
+  /** "기본 화면": 100%; the town 50%, its whole ring of shops in view (on an upright phone, as far out as it goes). */
+  home: number;
   /** Where the camera follows me to (eased). */
   focus: THREE.Vector3 | null;
   /** How far the player has dragged the view away from me. */
@@ -52,14 +55,15 @@ interface Cam {
 export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Agent; raised?: boolean; onDpr: (dpr: number) => void }) {
   const { camera, gl } = useThree();
   const dpr = useRef(0);
-  const c = useRef<Cam>({ zoom: 1, zoomTo: 1, min: 0.5, focus: null, pan: new THREE.Vector3(), anchor: null, homing: false, dragging: false, fling: new THREE.Vector3(), lift: 0 }).current;
+  const c = useRef<Cam>({ zoom: 1, zoomTo: 1, min: 0.5, home: 1, focus: null, pan: new THREE.Vector3(), anchor: null, homing: false, dragging: false, fling: new THREE.Vector3(), lift: 0 }).current;
   const reported = useRef('');
   const fitted = useRef('');
-  // a new space: start on me, not wherever the view was dragged to in the last one
+  // a new space: start on me at its 기본 화면, not wherever the view was dragged / zoomed to in the last one
   useEffect(() => {
     c.pan.set(0, 0, 0);
     c.focus = null;
     c.anchor = null;
+    fitted.current = '';
   }, [sim, c]);
   // the ground the camera may show: the map, or outdoors the round land around it; all the way out, the map
   // (`floor`: its corners) fills the screen
@@ -109,7 +113,7 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     if (c.homing || (moving && !c.dragging)) {
       c.fling.set(0, 0, 0);
       c.pan.lerp(new THREE.Vector3(), 1 - Math.exp(-dt * (c.homing ? 6 : 2.5)));
-      if (c.homing && c.pan.lengthSq() < 1e-4 && Math.abs(c.zoom - 1) < 1e-3) c.homing = false;
+      if (c.homing && c.pan.lengthSq() < 1e-4 && Math.abs(c.zoom - c.home) < 1e-3) c.homing = false;
     }
     c.zoom += (c.zoomTo - c.zoom) * (1 - Math.exp(-dt * 10));
     c.lift += (+raised - c.lift) * (1 - Math.exp(-dt * 3));
@@ -119,9 +123,12 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     const base = BASE * (aspect < 1 ? 1 + (1 - aspect) * 0.8 : 1);
     const screen = `${size.width}x${size.height}:${ground.hi - ground.lo}`;
     if (screen !== fitted.current) {
+      const fresh = !fitted.current;
       fitted.current = screen;
       c.min = Math.min(0.5, Math.max(ZOOM.min, fitZoom(ground.floor, ground.mid, aspect, base)));
-      c.zoomTo = clampZoom(c.zoomTo, c.min);
+      c.home = sim.theme.themeId === HUB ? 0.5 : 1;
+      c.zoomTo = clampZoom(fresh ? c.home : c.zoomTo, c.min);
+      if (fresh) c.zoom = c.zoomTo; // (under the curtain)
     }
     // the view's height in the world; the picture is always ART pixels per world unit, so zooming
     // changes how big a pixel is on screen, never how many a character has
@@ -239,7 +246,7 @@ export function CameraRig({ sim, me, raised = false, onDpr }: { sim: Sim; me: Ag
     document.addEventListener('gesturestart', noPageZoom);
     const off = toGame.on('zoom', (cmd) => {
       if (cmd === 'reset') {
-        c.zoomTo = 1;
+        c.zoomTo = c.home;
         c.anchor = null;
         c.homing = true;
       } else zoomAt(cmd === 'in' ? ZOOM.step : 1 / ZOOM.step, new THREE.Vector2(0, 0));
