@@ -8,6 +8,7 @@ export const note = style({ fontSize: vars.size.xs, color: vars.color.textSoft, 
 export const big = style({ fontSize: vars.size.l, fontWeight: 800 });
 
 export const detailArt = style({ width: '170px', aspectRatio: '1', margin: '0 auto' });
+export const turn = style({ display: 'flex', justifyContent: 'center', marginTop: vars.space[1] });
 export const facts = style({
   display: 'grid',
   gridTemplateColumns: 'auto 1fr',

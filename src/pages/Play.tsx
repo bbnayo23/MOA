@@ -25,6 +25,8 @@ export function Play() {
   const state = useRef(game);
   const arena = useRef<HTMLDivElement>(null);
   const animTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Which way the catcher last moved, and when (it turns sideways while running). */
+  const run = useRef({ dir: 1 as 1 | -1, at: 0 });
 
   const flash = (a: Anim, ms: number) => {
     clearTimeout(animTimer.current);
@@ -72,8 +74,17 @@ export function Play() {
 
   const moveTo = (clientX: number) => {
     const r = arena.current!.getBoundingClientRect();
-    state.current = { ...state.current, px: Math.min(0.92, Math.max(0.08, (clientX - r.left) / r.width)) };
+    steer(Math.min(0.92, Math.max(0.08, (clientX - r.left) / r.width)));
   };
+
+  const steer = (px: number) => {
+    const d = px - state.current.px;
+    if (Math.abs(d) > 0.002) run.current = { dir: d > 0 ? 1 : -1, at: performance.now() };
+    state.current = { ...state.current, px };
+  };
+
+  // re-rendered every frame while playing, so this stays current
+  const running = phase === 'play' && anim.a === 'idle' && performance.now() - run.current.at < 150;
 
   return (
     <div className={layout.page}>
@@ -87,7 +98,7 @@ export function Play() {
         onKeyDown={(e) => {
           const d = e.key === 'ArrowLeft' ? -0.07 : e.key === 'ArrowRight' ? 0.07 : 0;
           if (phase !== 'play' || !d) return;
-          state.current = { ...state.current, px: Math.min(0.92, Math.max(0.08, state.current.px + d)) };
+          steer(Math.min(0.92, Math.max(0.08, state.current.px + d)));
         }}
       >
         <div className={p.hud}>
@@ -111,7 +122,7 @@ export function Play() {
           </div>
         ))}
         <div className={p.catcher} style={{ left: `${(phase === 'play' ? state.current.px : 0.5) * 100}%` }}>
-          <Character species={pet.species} look={pet.look} anim={anim.a} beat={anim.beat} label={pet.name} />
+          <Character species={pet.species} look={pet.look} anim={running ? 'walk' : anim.a} view={running ? 'side' : 'front'} facing={run.current.dir} beat={anim.beat} label={pet.name} />
         </div>
 
         {phase !== 'play' && (

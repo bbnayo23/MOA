@@ -10,7 +10,8 @@ const Y = EYES_Y;
 const line = { fill: 'none', stroke: EYE, strokeWidth: 4, strokeLinecap: 'round' } as const;
 const glint = (x: number, r = 2.2) => <circle cx={x + 2} cy={Y - 2.6} r={r} fill="#fff" stroke="none" />;
 
-function One({ shape, x, side }: { shape: EyeShape; x: number; side: -1 | 1 }) {
+/** One eye (the side view shows just the near one). */
+export function One({ shape, x, side }: { shape: EyeShape; x: number; side: -1 | 1 }) {
   switch (shape) {
     case 'smile':
       return <path d={`M${x - 7} ${Y + 2} Q${x} ${Y - 7} ${x + 7} ${Y + 2}`} {...line} />;
@@ -107,5 +108,32 @@ export function Mouth({ shape }: { shape: MouthShape }) {
       return <path d="M95 124 Q100 120 105 124" {...stroke} />;
     default:
       return <path d={W} {...stroke} />;
+  }
+}
+
+/** The mouth in the side view: small, just under the nose at the muzzle's tip. */
+export function SideMouth({ shape }: { shape: MouthShape }) {
+  const stroke = { fill: 'none', stroke: EYE, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  switch (shape) {
+    case 'smile':
+    case 'open':
+      return <path d="M157 124.5 Q162 134 167 124.5 Z" fill={MOUTH_RED} stroke={EYE} strokeWidth={2.6} strokeLinejoin="round" />;
+    case 'tongue':
+      return (
+        <>
+          <path d="M160 127 Q163 134 166 127 Z" fill="#EE9A9A" stroke={EYE} strokeWidth={2.2} strokeLinejoin="round" />
+          <path d="M157 125 Q161.5 129 166 125" {...stroke} />
+        </>
+      );
+    case 'o':
+      return <ellipse cx={162} cy={127} rx={3.6} ry={4.6} fill={MOUTH_RED} stroke={EYE} strokeWidth={2.6} />;
+    case 'frown':
+      return <path d="M157 129 Q162 124 167 129" {...stroke} />;
+    case 'pout':
+      return <path d="M158 128 Q162 125 166 128" {...stroke} />;
+    case 'small':
+      return <ellipse cx={162} cy={126.5} rx={2.3} ry={2} fill={EYE} stroke="none" />;
+    default:
+      return <path d="M157 125 Q161.5 129 166 125" {...stroke} />;
   }
 }

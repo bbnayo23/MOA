@@ -31,6 +31,7 @@ export function Home() {
   const actor = usePetActor(pet);
   const daytime = daytimeOf(useNow());
   const [x, setX] = useState(50);
+  const [dir, setDir] = useState<1 | -1>(1);
   const xRef = useRef(50);
   const [walk, setWalk] = useState(0);
   const [ball, setBall] = useState(0);
@@ -61,6 +62,7 @@ export function Home() {
       }
       const nx = 22 + Math.random() * 56;
       setWalk(Math.abs(nx - xRef.current) * 0.055);
+      setDir(nx > xRef.current ? 1 : -1);
       xRef.current = nx;
       setX(nx);
     }, wanderEvery(pet));
@@ -179,7 +181,16 @@ export function Home() {
             <div className={s.actorBubble}>
               <SpeechBubble text={actor.line} id={actor.lineId} />
             </div>
-            <Character species={pet.species} look={pet.look} anim={walk ? 'walk' : actor.anim} mood={actor.mood} beat={actor.beat} label={pet.name} />
+            <Character
+              species={pet.species}
+              look={pet.look}
+              anim={walk ? 'walk' : actor.anim}
+              view={walk ? 'side' : 'front'}
+              facing={dir}
+              mood={actor.mood}
+              beat={actor.beat}
+              label={pet.name}
+            />
           </motion.div>
         </Room>
       </div>

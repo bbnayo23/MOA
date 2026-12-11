@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Anim } from '../components/game/character/Character';
 import type { Reaction } from '../features/care/care';
 import { emotionOf } from '../features/care/stats';
@@ -41,7 +41,8 @@ export function usePetActor(pet: Pet | undefined) {
     t.current.line = setTimeout(() => setLine(null), ms);
   }, []);
 
-  useEffect(() => () => (clearTimeout(t.current.anim), clearTimeout(t.current.line)), []);
+  // no clearing on unmount: a late timer is harmless, and clearing broke the return to idle
+  // when StrictMode re-runs effects (the greeting stayed 'happy' and it never wandered)
 
   const mood = pet ? emotionOf(pet) : 'normal';
   // asleep: always the sleeping pose unless something else is playing

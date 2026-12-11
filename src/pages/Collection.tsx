@@ -83,12 +83,20 @@ function Friends() {
   );
 }
 
+const TURN = ['front', 'side', 'back'] as const;
+
 function FriendDetail({ pet, active, onPick }: { pet: Pet; active: boolean; onPick(): void }) {
   const sp = SPECIES[pet.species];
+  const [turn, setTurn] = useState(0);
   return (
     <>
       <div className={c.detailArt}>
-        <Character species={pet.species} look={pet.look} anim={active ? 'happy' : 'idle'} label={pet.name} />
+        <Character species={pet.species} look={pet.look} view={TURN[turn % 3]} anim={active && turn % 3 === 0 ? 'happy' : 'idle'} label={pet.name} />
+      </div>
+      <div className={c.turn}>
+        <Button size="small" variant="soft" onClick={() => setTurn((t) => t + 1)}>
+          돌려 보기 ({['앞', '옆', '뒤'][turn % 3]})
+        </Button>
       </div>
       <dl className={c.facts}>
         <dt>동물</dt>

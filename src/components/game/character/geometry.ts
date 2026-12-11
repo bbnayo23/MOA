@@ -21,3 +21,14 @@ export const EYE_R = 120;
 
 /** Mirror a left-side part to the right. */
 export const MIRROR = 'translate(200 0) scale(-1 1)';
+
+// ---- side view (facing right) ----
+
+/** The same mochi seen from the side: the face end leans forward. */
+export const SIDE_BODY = 'M92 60 C138 58 166 92 166 130 C166 160 148 174 100 174 C56 174 36 160 36 132 C36 96 54 62 92 60 Z';
+export const SIDE_FEET_X = [70, 94, 118, 142];
+export const SIDE_EYE = { x: 136, y: 110 };
+/** The muzzle bump peeking past the face edge, behind the body like the feet. */
+export const SIDE_SNOUT = { cx: 160, cy: 121, rx: 10, ry: 8.5 };
+export const SIDE_NOSE = { cx: 169.5, cy: 117 };
+export const SIDE_BLUSH = { cx: 141, cy: 125 };

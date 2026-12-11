@@ -190,3 +190,20 @@ export function effectFor(anim: Anim, mood: Emotion, species: SpeciesId): Effect
 
 /** Eyes that can blink and look around. */
 export const openEyes = (e: EyeShape) => e === 'dot' || e === 'round' || e === 'sparkle' || e === 'big' || e === 'heart';
+
+/** Side view: walking bobs forward rather than rocking; sleeping lies right down. */
+export const SIDE_WALK: TargetAndTransition = {
+  ...REST,
+  y: [0, -6, 0, -6, 0],
+  rotate: [-2, 0, 2, 0, -2],
+  scaleY: [1, 1.03, 1, 1.03, 1],
+  transition: loop(0.62, 'linear'),
+};
+export const SIDE_SLEEP: TargetAndTransition = { ...REST, scaleX: [1.12, 1.15, 1.12], scaleY: [0.8, 0.77, 0.8], transition: loop(3.4) };
+
+/** Feet step in turns while walking. */
+export function footAnim(anim: Anim, i: number): TargetAndTransition {
+  if (anim !== 'walk') return { x: 0, y: 0 };
+  const odd = i % 2 === 1;
+  return { x: odd ? [4, -4, 4] : [-4, 4, -4], y: odd ? [0, -5, 0, 0, 0] : [0, 0, 0, -5, 0], transition: loop(0.62, 'linear') };
+}
